@@ -1,0 +1,32 @@
+{
+  "$schema": "https://ai.ohmframe.com/api/schemas/feature-set.v0.json",
+  "schema": "ohmframe.feature-set/v0",
+  "units": "mm",
+  "source": {
+    "generator": "ohmframe-step-features",
+    "generatorVersion": "0.1.0",
+    "sourceSha256": "3f6c1b0f7e2a9d4c8b5e6f7a1d2c3b4a5e6f7d8c9b0a1f2e3d4c5b6a7f8e9d0c",
+    "createdAt": "2026-11-21T12:00:00Z"
+  },
+  "part": {
+    "name": "mounting-bracket-revB",
+    "bbox": { "x": 120, "y": 40, "z": 18 },
+    "volume": 38250.5,
+    "surfaceArea": 14820.2,
+    "material": "aluminium 6061-T6",
+    "processHint": "cnc_machining",
+    "bodyCount": 1
+  },
+  "thickness": { "min": 1.2, "max": 18, "mean": 6.4 },
+  "setups": { "count": 2, "directions": [[0, 0, 1], [0, 0, -1]] },
+  "features": [
+    { "id": "h1", "type": "hole", "params": { "diameter": 6.6, "depth": 8, "through": true }, "faceIds": ["f12"], "accessDirections": [[0, 0, 1]] },
+    { "id": "h2", "type": "hole", "params": { "diameter": 6.6, "depth": 8, "through": true }, "faceIds": ["f13"], "accessDirections": [[0, 0, 1]] },
+    { "id": "h3", "type": "hole", "params": { "diameter": 3, "depth": 24, "through": false }, "faceIds": ["f40"], "accessDirections": [[1, 0, 0]] },
+    { "id": "p1", "type": "pocket", "params": { "length": 60, "width": 20, "depth": 12, "cornerRadius": 0.5 }, "faceIds": ["f20", "f21", "f22", "f23", "f24"], "accessDirections": [[0, 0, 1]] },
+    { "id": "w1", "type": "wall", "params": { "thickness": 1.2, "height": 12 }, "faceIds": ["f21", "f30"] },
+    { "id": "fl1", "type": "fillet", "params": { "radius": 2 }, "faceIds": ["f50"] },
+    { "id": "t1", "type": "thread", "params": { "nominal": "M4", "pitch": 0.7, "length": 10, "internal": true }, "faceIds": ["f41"] }
+  ],
+  "warnings": []
+}

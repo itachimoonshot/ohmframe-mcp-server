@@ -46,6 +46,18 @@ Failed calls return `isError: true` with one of these `error` codes:
 | `tool_unavailable` | Portal does not offer this tool yet | Skip it |
 | `upstream_error`, `network_error` | Temporary problem | Retry later |
 
+## Skill pack
+
+`skills/ohmframe-release-brain/` is the Release Brain skill (plan M-3): `SKILL.md` plus examples. It teaches an agent to:
+
+1. extract features locally with `uvx ohmframe-step-features`;
+2. call `dfm_analyze` with the JSON;
+3. report critical and major issues first, and say which rules need a person.
+
+It never uploads raw CAD.
+
+Copy the folder into your agent host's skills directory, for example `~/.claude/skills/` for Claude Code. `manifest.json` pins every file by SHA-256. `npm run check:skills` verifies the pins and fails CI on drift; after an intended edit, regenerate with `node scripts/skill-manifest.mjs --write`.
+
 ## Configuration
 
 | Variable | Default | Purpose |

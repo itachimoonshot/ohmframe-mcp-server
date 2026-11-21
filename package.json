@@ -10,7 +10,8 @@
   },
   "files": [
     "dist",
-    "schemas"
+    "schemas",
+    "skills"
   ],
   "engines": {
     "node": ">=20"
@@ -21,7 +22,8 @@
     "lint": "eslint .",
     "test": "vitest run",
     "check:licenses": "node scripts/check-licenses.mjs",
-    "start": "node dist/cli.js"
+    "start": "node dist/cli.js",
+    "check:skills": "node scripts/skill-manifest.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
