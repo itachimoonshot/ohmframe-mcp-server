@@ -31,6 +31,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - run: npm run check:skills
       - name: Smoke test (stdio initialize + tools/list)
         run: node scripts/smoke.mjs
 
