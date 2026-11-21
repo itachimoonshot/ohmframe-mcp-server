@@ -18,6 +18,7 @@ const baseConfig: Config = {
   project: undefined,
   enablePatent: false,
   timeoutMs: 5_000,
+  jobTimeoutMs: 5_000,
 };
 
 function reply(status: number, body: unknown, headers: Record<string, string> = {}) {
@@ -43,8 +44,8 @@ describe("tool list", () => {
     const client = await connect();
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name).sort();
-    expect(names).toEqual(TOOLS.filter((t) => !t.gated).map((t) => t.name).sort());
-    for (const t of tools) {
+    expect(names).toEqual([...TOOLS.filter((t) => !t.gated).map((t) => t.name), "job_status"].sort());
+    for (const t of tools.filter((x) => x.name !== "job_status")) {
       expect(t.description).toMatch(/Cost: \d+ credits? per call/);
       expect(t.annotations?.readOnlyHint).toBe(true);
     }
@@ -180,5 +181,81 @@ describe("loadConfig", () => {
   });
   it("rejects unknown egress modes", () => {
     expect(() => loadConfig({ OHMFRAME_EGRESS: "anything" })).toThrow();
+  });
+});
+
+describe("async jobs (portal A-7)", () => {
+  const submitted = { success: true, jobId: "job1", state: "working", statusUrl: "/api/jobs/job1", pollIntervalMs: 1000 };
+
+  /** Fake portal: 202 on submit, then the given job states on each poll. */
+  function portal(states: Array<Record<string, unknown>>) {
+    const calls: Array<{ url: string; method: string; prefer?: string }> = [];
+    const impl = vi.fn<FetchLike>(async (url, init) => {
+      const headers = init.headers as Record<string, string>;
+      calls.push({ url, method: String(init.method), prefer: headers.Prefer });
+      if (init.method === "POST") return reply(202, submitted, { "X-Request-Id": "req-9", "X-Ohmframe-Credits-Remaining": "497" });
+      if (init.method === "DELETE") return reply(200, { jobId: "job1", state: "cancelled" });
+      return reply(200, states.shift() ?? { jobId: "job1", state: "working" });
+    });
+    return { impl, calls };
+  }
+
+  it("submits with Prefer: respond-async, polls, and returns the result with credits", async () => {
+    const { impl, calls } = portal([
+      { jobId: "job1", state: "working" },
+      { jobId: "job1", state: "completed", result: { success: true, items: [1, 2] } },
+    ]);
+    const client = await connect({}, impl);
+    const r = await client.callTool({ name: "fmea_generate", arguments: { productName: "Pump", productDescription: "Centrifugal" } });
+    expect(r.isError).toBeFalsy();
+    expect(payload(r)).toMatchObject({ requestId: "req-9", creditsRemaining: 497, result: { items: [1, 2] } });
+    expect(calls[0]).toMatchObject({ method: "POST", prefer: "respond-async", url: "https://portal.test/api/fmea" });
+    expect(calls.slice(1).map((c) => c.url)).toEqual(["https://portal.test/api/jobs/job1", "https://portal.test/api/jobs/job1"]);
+  }, 10_000);
+
+  it("reports a failed job with the portal's error code and no charge", async () => {
+    const { impl } = portal([{ jobId: "job1", state: "failed", resultStatus: 502, error: { success: false, error: "AI service unavailable" } }]);
+    const client = await connect({}, impl);
+    const r = await client.callTool({ name: "gdt_check", arguments: { featureDescription: "bore" } });
+    expect(r.isError).toBe(true);
+    expect(payload(r)).toMatchObject({ error: "upstream_error", details: { jobId: "job1" } });
+    expect(String(payload(r).message)).toMatch(/not charged/);
+  }, 10_000);
+
+  it("returns job_pending at the wait limit, and job_status picks it up later", async () => {
+    const { impl } = portal([]);
+    const client = await connect({ jobTimeoutMs: 1_500 }, impl);
+    const r = await client.callTool({ name: "standards_lookup", arguments: { applicationDescription: "EV charger" } });
+    expect(payload(r)).toMatchObject({ error: "job_pending", details: { jobId: "job1" } });
+
+    const later = await connect({}, async () => reply(200, { jobId: "job1", state: "completed", result: { standards: ["IEC 61851"] } }));
+    const s = await later.callTool({ name: "job_status", arguments: { jobId: "job1" } });
+    expect(payload(s)).toMatchObject({ tool: "job_status", result: { standards: ["IEC 61851"] } });
+  }, 10_000);
+
+  it("sends progress notifications when the client asks for them", async () => {
+    const { impl } = portal([{ jobId: "job1", state: "working" }, { jobId: "job1", state: "completed", result: {} }]);
+    const client = await connect({}, impl);
+    const progress: unknown[] = [];
+    await client.callTool(
+      { name: "material_select", arguments: { applicationDescription: "bracket" } },
+      undefined,
+      { onprogress: (p) => progress.push(p) }
+    );
+    expect(progress.length).toBeGreaterThanOrEqual(1);
+  }, 10_000);
+
+  it("passes a synchronous answer straight through", async () => {
+    const client = await connect({}, async () => reply(200, { success: true, sync: true }));
+    const r = await client.callTool({ name: "gdt_check", arguments: { featureDescription: "bore" } });
+    expect(payload(r)).toMatchObject({ result: { sync: true } });
+  });
+
+  it("job_status rejects malformed ids before calling the portal", async () => {
+    const impl = vi.fn<FetchLike>();
+    const client = await connect({}, impl);
+    const r = await client.callTool({ name: "job_status", arguments: { jobId: "../keys" } });
+    expect(r.isError).toBe(true);
+    expect(impl).not.toHaveBeenCalled();
   });
 });

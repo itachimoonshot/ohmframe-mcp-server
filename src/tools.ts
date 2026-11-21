@@ -22,6 +22,8 @@ export interface ToolDef {
   preflight?: (args: Record<string, unknown>) => string[] | null;
   /** Registered only when the matching config flag is on */
   gated?: "patent";
+  /** Long model-backed tool: runs as a portal job (A-7) and reports progress */
+  async?: boolean;
 }
 
 const PROCESSES = [
@@ -132,6 +134,7 @@ export const TOOLS: ToolDef[] = [
   },
   {
     name: "gdt_check",
+    async: true,
     title: "GD&T recommendations",
     path: "/api/gdt",
     credits: 2,
@@ -150,6 +153,7 @@ export const TOOLS: ToolDef[] = [
   },
   {
     name: "standards_lookup",
+    async: true,
     title: "Applicable standards",
     path: "/api/standards",
     credits: 1,
@@ -167,6 +171,7 @@ export const TOOLS: ToolDef[] = [
   },
   {
     name: "material_select",
+    async: true,
     title: "Material selection",
     path: "/api/material",
     credits: 2,
@@ -194,6 +199,7 @@ export const TOOLS: ToolDef[] = [
   },
   {
     name: "fmea_generate",
+    async: true,
     title: "FMEA draft",
     path: "/api/fmea",
     credits: 3,
@@ -211,6 +217,7 @@ export const TOOLS: ToolDef[] = [
   },
   {
     name: "patent_prior_art",
+    async: true,
     title: "Patent prior-art scan",
     path: "/api/patent",
     credits: 3,

@@ -12,6 +12,8 @@ export interface Config {
   enablePatent: boolean;
   /** Per-request timeout in milliseconds. */
   timeoutMs: number;
+  /** How long a tool call waits for an async job before returning job_pending. */
+  jobTimeoutMs: number;
 }
 
 export const DEFAULT_BASE_URL = "https://ai.ohmframe.com";
@@ -31,6 +33,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
 
   const timeout = Number(env.OHMFRAME_TIMEOUT_MS ?? 120_000);
+  const jobTimeout = Number(env.OHMFRAME_JOB_TIMEOUT_MS ?? 600_000);
   return {
     apiKey: env.OHMFRAME_API_KEY?.trim() || undefined,
     baseUrl,
@@ -38,5 +41,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     project: env.OHMFRAME_PROJECT?.trim() || undefined,
     enablePatent: env.OHMFRAME_ENABLE_PATENT === "1",
     timeoutMs: Number.isFinite(timeout) && timeout > 0 ? timeout : 120_000,
+    jobTimeoutMs: Number.isFinite(jobTimeout) && jobTimeout > 0 ? jobTimeout : 600_000,
   };
 }
