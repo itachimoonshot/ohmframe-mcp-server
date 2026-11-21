@@ -14,7 +14,9 @@ export type PortalErrorCode =
   | "invalid_input" // other 400/422
   | "rate_limited" // 429
   | "upstream_error" // 5xx
-  | "network_error"; // timeout, DNS, TLS
+  | "network_error" // timeout, DNS, TLS
+  | "job_pending" // async job still running at the wait limit (details.jobId)
+  | "job_cancelled";
 
 export type PortalResult =
   | {
@@ -68,14 +70,23 @@ const HINTS: Partial<Record<PortalErrorCode, string>> = {
   rate_limited: "Too many calls. Wait for retryAfterSeconds, then retry once.",
   upstream_error: "Ohmframe had a temporary problem. Retry later; quote requestId if it persists.",
   network_error: "Could not reach the Ohmframe portal. Check the network and OHMFRAME_BASE_URL.",
+  job_pending: "The job is still running. Call job_status with details.jobId later; credits are already reserved.",
+  job_cancelled: "The job was cancelled; its credits were refunded.",
 };
 
 /** POST JSON to a portal route with the configured key and headers. Never throws. */
-export async function callPortal(
+export function callPortal(config: Config, path: string, body: unknown, fetchImpl: FetchLike = fetch) {
+  return send(config, "POST", path, body, fetchImpl);
+}
+
+/** One HTTP call to the portal, mapped to a PortalResult. Never throws. */
+export async function send(
   config: Config,
+  method: "GET" | "POST" | "DELETE",
   path: string,
   body: unknown,
-  fetchImpl: FetchLike = fetch
+  fetchImpl: FetchLike = fetch,
+  extraHeaders: Record<string, string> = {}
 ): Promise<PortalResult> {
   if (!config.apiKey) {
     return {
@@ -96,13 +107,15 @@ export async function callPortal(
   };
   if (config.egress) headers["X-Ohmframe-Egress"] = config.egress;
   if (config.project) headers["X-Ohmframe-Project"] = config.project;
+  Object.assign(headers, extraHeaders);
+  if (method !== "POST") delete headers["Content-Type"];
 
   let res: Response;
   try {
     res = await fetchImpl(`${config.baseUrl}${path}`, {
-      method: "POST",
+      method,
       headers,
-      body: JSON.stringify(body),
+      ...(method === "POST" && { body: JSON.stringify(body) }),
       signal: AbortSignal.timeout(config.timeoutMs),
     });
   } catch (err) {
@@ -157,5 +170,125 @@ export async function callPortal(
     creditsRemaining,
     ...(retryAfter !== null && { retryAfterSeconds: retryAfter }),
     ...(Object.keys(details).length > 0 && { details }),
+  };
+}
+
+// ---------------------------------------------------------------- async jobs (portal A-7)
+
+export type JobProgress = (state: string, polls: number) => void | Promise<void>;
+
+interface JobView {
+  jobId: string;
+  state: string;
+  result?: unknown;
+  error?: unknown;
+  resultStatus?: number;
+  statusUrl?: string;
+  pollIntervalMs?: number;
+}
+
+const sleep = (ms: number, signal?: AbortSignal) =>
+  new Promise<void>((resolve) => {
+    const t = setTimeout(resolve, ms);
+    signal?.addEventListener("abort", () => {
+      clearTimeout(t);
+      resolve();
+    });
+  });
+
+/** Turn a finished job view into the same result shape as a synchronous call. */
+export function jobOutcome(job: JobView, requestId: string | null, creditsRemaining: number | null): PortalResult | null {
+  if (job.state === "completed") {
+    return { ok: true, status: 200, data: job.result ?? null, requestId, creditsRemaining };
+  }
+  if (job.state === "failed") {
+    const status = job.resultStatus ?? 500;
+    const body = job.error && typeof job.error === "object" ? (job.error as Record<string, unknown>) : {};
+    const error = errorCodeFor(status, body);
+    const portalMessage = typeof body.error === "string" ? body.error : null;
+    return {
+      ok: false,
+      status,
+      error,
+      message: [portalMessage, HINTS[error], "Failed jobs are not charged."].filter(Boolean).join(" "),
+      requestId,
+      creditsRemaining: null, // the failed job was refunded after the 202 count was reported
+      details: { jobId: job.jobId },
+    };
+  }
+  if (job.state === "cancelled") {
+    return {
+      ok: false,
+      status: null,
+      error: "job_cancelled",
+      message: HINTS.job_cancelled!,
+      requestId,
+      creditsRemaining: null,
+      details: { jobId: job.jobId },
+    };
+  }
+  return null;
+}
+
+/**
+ * Submit with `Prefer: respond-async` and wait for the job, reporting progress.
+ * A synchronous answer (older portal, or route without async) passes through.
+ * If the caller aborts, the job is cancelled so its credits are refunded.
+ */
+export async function callPortalAsync(
+  config: Config,
+  path: string,
+  body: unknown,
+  fetchImpl: FetchLike = fetch,
+  opts: { onProgress?: JobProgress; signal?: AbortSignal } = {}
+): Promise<PortalResult> {
+  const first = await send(config, "POST", path, body, fetchImpl, { Prefer: "respond-async" });
+  if (!first.ok || first.status !== 202) return first;
+
+  const submitted = first.data as JobView;
+  const statusPath = submitted.statusUrl ?? `/api/jobs/${submitted.jobId}`;
+  const interval = Math.min(5_000, Math.max(1_000, submitted.pollIntervalMs ?? 2_000));
+  const deadline = Date.now() + config.jobTimeoutMs;
+  let polls = 0;
+  let transient = 0;
+
+  while (Date.now() < deadline) {
+    await sleep(interval, opts.signal);
+    if (opts.signal?.aborted) {
+      await send(config, "DELETE", statusPath, undefined, fetchImpl);
+      return {
+        ok: false,
+        status: null,
+        error: "job_cancelled",
+        message: "The tool call was cancelled, so the job was cancelled and refunded.",
+        requestId: first.requestId,
+        creditsRemaining: null,
+        details: { jobId: submitted.jobId },
+      };
+    }
+    const r = await send(config, "GET", statusPath, undefined, fetchImpl);
+    polls++;
+    if (!r.ok) {
+      // Ride out brief network or 5xx blips; give up on anything else
+      if ((r.error === "network_error" || r.error === "upstream_error" || r.error === "rate_limited") && ++transient <= 3) {
+        continue;
+      }
+      return { ...r, details: { ...(r.details ?? {}), jobId: submitted.jobId } };
+    }
+    transient = 0;
+    const job = r.data as JobView;
+    await opts.onProgress?.(job.state, polls);
+    const done = jobOutcome(job, first.requestId, first.creditsRemaining);
+    if (done) return done;
+  }
+
+  return {
+    ok: false,
+    status: 202,
+    error: "job_pending",
+    message: HINTS.job_pending!,
+    requestId: first.requestId,
+    creditsRemaining: first.creditsRemaining,
+    details: { jobId: submitted.jobId },
   };
 }

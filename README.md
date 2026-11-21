@@ -27,6 +27,15 @@ agent host ──stdio──► ohmframe-mcp ──HTTPS + ohm_ key──► ai.
 | `material_select` | `/api/material` | 2 | `brain:reference` |
 | `fmea_generate` | `/api/fmea` | 3 | `brain:fmea` |
 | `patent_prior_art` | `/api/patent` | 3 | `brain:patent` (off unless `OHMFRAME_ENABLE_PATENT=1`) |
+| `job_status` | `/api/jobs/:id` | 0 | `jobs:read` |
+
+**Long tools** run as portal jobs (portal A-7): `gdt_check`, `standards_lookup`, `material_select`, `fmea_generate` and `patent_prior_art`.
+
+1. The server submits with `Prefer: respond-async`.
+2. It polls the job and sends MCP progress notifications when the host asks for them.
+3. It returns the result.
+
+If the job outlives `OHMFRAME_JOB_TIMEOUT_MS`, the call returns `job_pending` with `details.jobId`; `job_status` picks it up later at no cost. Cancelling the tool call cancels the job, which refunds its credits.
 
 Re-checking unchanged input within 30 days is free. Every result includes `requestId` and `creditsRemaining`.
 
@@ -45,6 +54,8 @@ Failed calls return `isError: true` with one of these `error` codes:
 | `rate_limited` | Too many calls (`retryAfterSeconds`) | Wait, retry once |
 | `tool_unavailable` | Portal does not offer this tool yet | Skip it |
 | `upstream_error`, `network_error` | Temporary problem | Retry later |
+| `job_pending` | Long job still running (`details.jobId`) | Call `job_status` later |
+| `job_cancelled` | Job cancelled and refunded | Resubmit if still needed |
 
 ## Skill pack
 
@@ -67,7 +78,8 @@ Copy the folder into your agent host's skills directory, for example `~/.claude/
 | `OHMFRAME_EGRESS` | workspace setting | `summaries_only` or `local_only` to tighten egress for this machine |
 | `OHMFRAME_PROJECT` | none | Project reference shown on receipts |
 | `OHMFRAME_ENABLE_PATENT` | off | `1` registers `patent_prior_art` |
-| `OHMFRAME_TIMEOUT_MS` | `120000` | Per-call timeout |
+| `OHMFRAME_TIMEOUT_MS` | `120000` | Per-request timeout |
+| `OHMFRAME_JOB_TIMEOUT_MS` | `600000` | How long a long tool waits for its job before returning `job_pending` |
 
 Example host config (after publishing):
 
