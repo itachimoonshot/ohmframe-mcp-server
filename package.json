@@ -1,18 +1,55 @@
 {
   "name": "@ohmframe/mcp-server",
   "version": "0.1.0",
-  "description": "Ohmframe MCP server: DFM, should-cost, tolerance and engineering reference tools for AI agents",
-  "license": "UNLICENSED",
-  "private": true,
+  "description": "Ohmframe MCP server: DFM, should-cost, tolerance, GD&T, FMEA, and engineering reference tools for AI agents",
+  "author": "Ohmframe",
+  "license": "Apache-2.0",
+  "homepage": "https://ai.ohmframe.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/itachimoonshot/ohmframe-mcp-server.git"
+  },
+  "bugs": {
+    "url": "https://github.com/itachimoonshot/ohmframe-mcp-server/issues"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "ohmframe",
+    "dfm",
+    "cad",
+    "engineering",
+    "should-cost",
+    "tolerance",
+    "gdt",
+    "fmea"
+  ],
   "type": "module",
+  "main": "./dist/server.js",
+  "types": "./dist/server.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/server.d.ts",
+      "import": "./dist/server.js"
+    },
+    "./package.json": "./package.json",
+    "./schemas/feature-set.v0.json": "./schemas/feature-set.v0.schema.json"
+  },
   "bin": {
-    "ohmframe-mcp": "dist/cli.js"
+    "ohmframe-mcp": "./dist/cli.js"
   },
   "files": [
     "dist",
     "schemas",
-    "skills"
+    "skills",
+    "CHANGELOG.md",
+    "LICENSE",
+    "README.md"
   ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
   "engines": {
     "node": ">=20"
   },
@@ -21,9 +58,12 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
+    "test:e2e": "node scripts/e2e.mjs",
+    "pack:check": "node scripts/pack-check.mjs",
     "check:licenses": "node scripts/check-licenses.mjs",
+    "check:skills": "node scripts/skill-manifest.mjs",
     "start": "node dist/cli.js",
-    "check:skills": "node scripts/skill-manifest.mjs"
+    "prepublishOnly": "npm run lint && npm run typecheck && npm test && npm run build && npm run check:skills && npm run check:licenses && npm run test:e2e"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",

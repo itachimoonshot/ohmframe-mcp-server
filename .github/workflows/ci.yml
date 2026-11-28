@@ -14,8 +14,8 @@ concurrency:
 
 jobs:
   verify:
-    name: Lint, typecheck, test, build
-    runs-on: ubuntu-latest
+    name: Lint, typecheck, test, build, e2e (Node ${{ matrix.node }})
+    runs-on: ${{ vars.SELF_HOSTED == 'true' && fromJSON('["self-hosted", "ohmframe-linux"]') || 'ubuntu-latest' }}
     timeout-minutes: 10
     strategy:
       matrix:
@@ -34,10 +34,14 @@ jobs:
       - run: npm run check:skills
       - name: Smoke test (stdio initialize + tools/list)
         run: node scripts/smoke.mjs
+      - name: End-to-end MCP stdio test (mocked portal)
+        run: npm run test:e2e
+      - name: Package dry-run and clean tarball install check
+        run: npm run pack:check
 
   supply-chain:
     name: Licenses, audit, SBOM
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.SELF_HOSTED == 'true' && fromJSON('["self-hosted", "ohmframe-linux"]') || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { Config } from "./config.js";
@@ -5,8 +6,10 @@ import { z } from "zod";
 import { callPortal, callPortalAsync, jobOutcome, send, type FetchLike, type PortalResult } from "./portal-client.js";
 import { TOOLS, type ToolDef } from "./tools.js";
 
+const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version?: string };
+
 export const SERVER_NAME = "ohmframe";
-export const SERVER_VERSION = "0.1.0";
+export const SERVER_VERSION = typeof pkg.version === "string" && pkg.version ? pkg.version : "0.1.0";
 
 function textResult(payload: Record<string, unknown>, isError: boolean): CallToolResult {
   return {
