@@ -12,5 +12,18 @@ export default tseslint.config(
     },
   },
   { files: ["src/cli.ts"], rules: { "no-console": "off" } },
-  { files: ["scripts/**"], languageOptions: { globals: { console: "readonly", process: "readonly", URL: "readonly", setTimeout: "readonly", clearTimeout: "readonly" } }, rules: { "no-console": "off" } }
+  {
+    files: ["scripts/**"],
+    languageOptions: {
+      globals: {
+        Buffer: "readonly",
+        console: "readonly",
+        process: "readonly",
+        URL: "readonly",
+        setTimeout: "readonly",
+        clearTimeout: "readonly",
+      },
+    },
+    rules: { "no-console": "off" },
+  }
 );
