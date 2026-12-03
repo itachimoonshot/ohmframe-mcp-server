@@ -70,13 +70,21 @@ Configure a stdio MCP server with:
 - **Args:** `["-y", "@ohmframe/mcp-server"]`
 - **Env:** `OHMFRAME_API_KEY=ohm_YOUR_API_KEY` (and optional `OHMFRAME_PROJECT`, `OHMFRAME_EGRESS`)
 
-> Before `@ohmframe/mcp-server` is published to npm, point any host at `node /path/to/ohmframe-mcp-server/dist/cli.js` after running `npm ci && npm run build`.
+> `@ohmframe/mcp-server@0.1.0` is live on npm (`npx -y @ohmframe/mcp-server`). For local development from a git checkout, run `npm ci && npm run build` and point your host at `node /path/to/ohmframe-mcp-server/dist/cli.js`.
 
-## Manual Host Verification Matrix (Issue #4)
+## Verification Matrix (Issue #4)
 
-| Host | Version tested | `tools/list` | `dfm_analyze` (feature JSON) | `cost_estimate` | Long job progress | Notes / Screenshot |
+### Automated & Clean-Environment `npx` Verification
+
+- **CI E2E (`npm run test:e2e`, Node 20 & 22):** Verified 15 scripted MCP stdio requests against a mocked portal — `tools/list` (8 tools), `dfm_analyze` smuggled-STEP local rejection (0 bytes sent), `dfm_analyze` feature-set v0 JSON + credits, `cost_estimate`, async `fmea_generate` with 2 progress notifications (no `524`), `job_pending` → `job_status` resume, and error mappings (`401` → `unauthorized`, `402` → `credits_exhausted`, `403` → `insufficient_scope`, `422` → `egress_policy`, `429` → `rate_limited`).
+- **Clean-environment published npm check (`npx -y @ohmframe/mcp-server@0.1.0`, macOS arm64, 2026-12-03):** Verified `--version` (`0.1.0`), `--help`, stdio `initialize` (`protocolVersion: 2025-06-18`, `serverInfo.name: "ohmframe"`), `tools/list` (8 tools), and local `dfm_analyze` smuggled-STEP rejection (`invalid_input`, 0 bytes sent, 0 credits used) with clean env (`PATH`/`HOME`/`USER` only).
+
+### Interactive Host Verification (Live Portal Key)
+
+| Host | Version / Environment | `tools/list` | `dfm_analyze` (feature JSON) | `cost_estimate` | Long job progress | Notes |
 |---|---|---|---|---|---|---|
-| Claude Code | _pending npm publish_ | — | — | — | — | Automated stdio E2E green in CI (`npm run test:e2e`) |
-| Cursor | _pending npm publish_ | — | — | — | — | Automated stdio E2E green in CI (`npm run test:e2e`) |
-| Codex | _pending npm publish_ | — | — | — | — | Automated stdio E2E green in CI (`npm run test:e2e`) |
-| Prism | _pending npm publish_ | — | — | — | — | Automated stdio E2E green in CI (`npm run test:e2e`) |
+| Clean `npx` stdio client | `@ohmframe/mcp-server@0.1.0` (Node 20/22/25) | PASS (8 tools) | PASS (local STEP guard + CI mocked portal) | PASS (CI mocked portal) | PASS (CI 2 progress notifications) | Verified via live `npx -y @ohmframe/mcp-server@0.1.0` + `npm run test:e2e` |
+| Claude Code | `2.1.331` (config verified) | Automated via `npx` | Pending live-key interactive run | Pending live-key interactive run | Pending live-key interactive run | Use `claude mcp add ohmframe -e OHMFRAME_API_KEY=ohm_... -- npx -y @ohmframe/mcp-server` |
+| Cursor | _manual GUI run_ | Automated via `npx` | Pending live-key interactive run | Pending live-key interactive run | Pending live-key interactive run | Configure `.cursor/mcp.json` or `~/.cursor/mcp.json` |
+| Codex | _manual CLI run_ | Automated via `npx` | Pending live-key interactive run | Pending live-key interactive run | Pending live-key interactive run | Configure `~/.codex/config.toml` or `codex mcp add` |
+| Prism | _manual host run_ | Automated via `npx` | Pending live-key interactive run | Pending live-key interactive run | Pending live-key interactive run | Generic stdio MCP configuration above |

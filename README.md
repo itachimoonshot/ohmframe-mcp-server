@@ -21,7 +21,7 @@ agent host ──stdio──► ohmframe-mcp ──HTTPS + ohm_ key──► ai.
 
 ## Quick start (connect your agent)
 
-> **Pre-publish note:** Until `@ohmframe/mcp-server` is published to npm, build this repository locally (`npm ci && npm run build`) and replace `npx -y @ohmframe/mcp-server` with `node /path/to/ohmframe-mcp-server/dist/cli.js`.
+`@ohmframe/mcp-server` is published on npm (`v0.1.0`+) and runs directly via `npx -y @ohmframe/mcp-server` with Node.js 20+. For local source development, build this repository (`npm ci && npm run build`) and point your host at `node /path/to/ohmframe-mcp-server/dist/cli.js`.
 
 ### Claude Code
 
@@ -91,7 +91,7 @@ npx -y @ohmframe/mcp-server --version
 npx -y @ohmframe/mcp-server --help
 ```
 
-See [docs/hosts.md](docs/hosts.md) for host-specific setup notes, optional `OHMFRAME_PROJECT` tagging, and verification steps.
+See [docs/mcp-guide.md](docs/mcp-guide.md) for the complete install, scopes, and egress guide, and [docs/hosts.md](docs/hosts.md) for host-specific snippets and verification status.
 
 ## Tools
 
