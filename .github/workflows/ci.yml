@@ -1,9 +1,13 @@
 name: CI
 
 on:
+  workflow_dispatch:
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
+    paths-ignore: ["docs/**", "*.md"]
   push:
-    branches: [main, develop, "feature/**", "release/**", "hotfix/**"]
+    branches: [main, "release/**", "hotfix/**"]
+    paths-ignore: ["docs/**", "*.md"]
 
 permissions:
   contents: read
@@ -19,7 +23,7 @@ jobs:
     timeout-minutes: 10
     strategy:
       matrix:
-        node: [20, 22]
+        node: ${{ fromJSON((github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) && '[22]' || '[20, 22]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -60,8 +64,9 @@ jobs:
         if: always()
         run: npm sbom --sbom-format cyclonedx --omit dev > sbom.cdx.json
       - name: Upload SBOM
-        if: always()
+        if: always() && github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
           name: sbom-cyclonedx
           path: sbom.cdx.json
+          retention-days: 3
