@@ -1,0 +1,18 @@
+{
+  "name": "ohmframe-release-brain",
+  "version": "0.1.0",
+  "files": [
+    {
+      "path": "SKILL.md",
+      "sha256": "acb5e2acffaf0e4e4df8207acf66ba0d01c4e1e46b27c758c7018d3750405b70"
+    },
+    {
+      "path": "examples/bracket.feature-set.json",
+      "sha256": "ef5c908bf02819db26e015c1159d326b7073854b79a4165f9d954b425df71f1a"
+    },
+    {
+      "path": "examples/dfm-review.md",
+      "sha256": "606af0037b70fb37c3f08b6d8ae3f91bbe8084cada370cb2efef019e282a6bfc"
+    }
+  ]
+}

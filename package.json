@@ -1,0 +1,81 @@
+{
+  "name": "@ohmframe/mcp-server",
+  "version": "0.1.0",
+  "description": "Ohmframe MCP server: DFM, should-cost, tolerance, GD&T, FMEA, and engineering reference tools for AI agents",
+  "author": "Ohmframe",
+  "license": "Apache-2.0",
+  "homepage": "https://ai.ohmframe.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/itachimoonshot/ohmframe-mcp-server.git"
+  },
+  "bugs": {
+    "url": "https://github.com/itachimoonshot/ohmframe-mcp-server/issues"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "ohmframe",
+    "dfm",
+    "cad",
+    "engineering",
+    "should-cost",
+    "tolerance",
+    "gdt",
+    "fmea"
+  ],
+  "type": "module",
+  "main": "./dist/server.js",
+  "types": "./dist/server.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/server.d.ts",
+      "import": "./dist/server.js"
+    },
+    "./package.json": "./package.json",
+    "./schemas/feature-set.v0.json": "./schemas/feature-set.v0.schema.json"
+  },
+  "bin": {
+    "ohmframe-mcp": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "schemas",
+    "skills",
+    "CHANGELOG.md",
+    "LICENSE",
+    "README.md"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:e2e": "node scripts/e2e.mjs",
+    "pack:check": "node scripts/pack-check.mjs",
+    "check:licenses": "node scripts/check-licenses.mjs",
+    "check:skills": "node scripts/skill-manifest.mjs",
+    "start": "node dist/cli.js",
+    "prepublishOnly": "npm run lint && npm run typecheck && npm test && npm run build && npm run check:skills && npm run check:licenses && npm run test:e2e"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "ajv": "8.20.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "20.19.43",
+    "eslint": "10.15.0",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.73.0",
+    "vitest": "3.2.7"
+  }
+}

@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+    paths-ignore: ["docs/**", "*.md"]
+  push:
+    branches: [main, "release/**", "hotfix/**"]
+    paths-ignore: ["docs/**", "*.md"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Lint, typecheck, test, build, e2e (Node ${{ matrix.node }})
+    runs-on: ${{ vars.SELF_HOSTED == 'true' && fromJSON('["self-hosted", "ohmframe-linux"]') || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        node: ${{ fromJSON((github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) && '[22]' || '[20, 22]') }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          # Self-hosted runners persist ~/.npm locally; skip GitHub Actions cloud cache there.
+          cache: ${{ vars.SELF_HOSTED != 'true' && 'npm' || '' }}
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npm run check:skills
+      - name: Smoke test (stdio initialize + tools/list)
+        run: node scripts/smoke.mjs
+      - name: End-to-end MCP stdio test (mocked portal)
+        run: npm run test:e2e
+      - name: Package dry-run and clean tarball install check
+        run: npm run pack:check
+
+  supply-chain:
+    name: Licenses, audit, SBOM
+    runs-on: ${{ vars.SELF_HOSTED == 'true' && fromJSON('["self-hosted", "ohmframe-linux"]') || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          # Self-hosted runners persist ~/.npm locally; skip GitHub Actions cloud cache there.
+          cache: ${{ vars.SELF_HOSTED != 'true' && 'npm' || '' }}
+      - run: npm ci --no-audit --no-fund --ignore-scripts
+      - name: License policy (shipped dependencies)
+        run: npm run check:licenses
+      - name: Vulnerability audit (shipped dependencies, high and above)
+        run: npm audit --omit=dev --audit-level=high
+      - name: Generate SBOM (CycloneDX)
+        if: always()
+        run: npm sbom --sbom-format cyclonedx --omit dev > sbom.cdx.json
+      - name: Upload SBOM
+        if: always() && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom-cyclonedx
+          path: sbom.cdx.json
+          retention-days: 3

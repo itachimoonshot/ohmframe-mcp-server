@@ -1,0 +1,2 @@
+# Enforce LF line endings across OSes so CLI shebangs and SHA-256 skill manifests stay reproducible.
+* text=auto eol=lf

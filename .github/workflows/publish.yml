@@ -1,0 +1,72 @@
+name: Publish to npm
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+      - "release/*"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Run all checks and npm publish --dry-run without publishing to npm"
+        type: boolean
+        required: true
+        default: true
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: publish-npm-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Verify and publish @ohmframe/mcp-server
+    # npm provenance (--provenance) requires a GitHub-hosted runner for OIDC attestation
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+          cache: npm
+
+      - name: Verify tag matches package.json version
+        if: github.ref_type == 'tag'
+        run: |
+          PKG_VERSION=$(node -p "require('./package.json').version")
+          TAG_NAME="${GITHUB_REF_NAME}"
+          TAG_VERSION="${TAG_NAME#v}"
+          TAG_VERSION="${TAG_VERSION#release/}"
+          TAG_VERSION="${TAG_VERSION#v}"
+          if [ "$TAG_VERSION" != "$PKG_VERSION" ]; then
+            echo "Tag '$TAG_NAME' (version '$TAG_VERSION') does not match package.json version '$PKG_VERSION'"
+            exit 1
+          fi
+          echo "Verified tag $TAG_NAME matches package.json $PKG_VERSION"
+
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npm run check:skills
+      - run: npm run check:licenses
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm run test:e2e
+      - run: npm run pack:check
+
+      - name: Dry-run publish (workflow_dispatch dry_run=true)
+        if: github.event_name == 'workflow_dispatch' && inputs.dry_run
+        run: npm publish --dry-run --access public
+
+      - name: Publish to npm with provenance
+        if: github.event_name != 'workflow_dispatch' || !inputs.dry_run
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --provenance --access public
